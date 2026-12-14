@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>胡萍夜钟 · 启玄体系 DPS 计算与金数寻优器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="bg-orb bg-orb-pyro"></div>
+    <div class="bg-orb bg-orb-jade"></div>
+    <div class="bg-orb bg-orb-hydro"></div>
+    <div class="bg-lattice"></div>
+  </div>
+
+  <!-- Top Sticky Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="36" height="36">
+            <defs>
+              <linearGradient id="emblemGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f2c97d" />
+                <stop offset="50%" stop-color="#e84d3d" />
+                <stop offset="100%" stop-color="#3fd1b5" />
+              </linearGradient>
+            </defs>
+            <polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="rgba(20,20,28,0.9)" stroke="url(#emblemGrad)" stroke-width="2" />
+            <path d="M20 9 C24 14, 29 14, 28 20 C27 25, 22 25, 20 31 C18 25, 13 25, 12 20 C11 14, 16 14, 20 9 Z" fill="url(#emblemGrad)" opacity="0.92" />
+            <circle cx="20" cy="20" r="3" fill="#0d0d13" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>胡萍夜钟 <span class="brand-dot">·</span> 启玄 DPS 计算与金数寻优器</h1>
+          <div class="brand-sub">
+            <span class="badge badge-version">v7.3.50 启玄体系</span>
+            <span class="badge badge-offline">100% 本地离线</span>
+            <span class="brand-team-desc">胡桃（魔女4）· 萍末（遥天4）· 夜兰（绝缘4）· 钟离（千岩4）</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="功能视图切换">
+        <button id="tabBtnCalc" class="tab-btn active" role="tab" aria-selected="true" data-tab="calc">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm0 6a1 1 0 011-1h5a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zm9 0a1 1 0 011-1h3a1 1 0 011 1v2a1 1 0 01-1 1h-3a1 1 0 01-1-1v-2zm0 5a1 1 0 011-1h3a1 1 0 011 1v1a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1z"/>
+          </svg>
+          <span>单配置 DPS 精确计算</span>
+        </button>
+        <button id="tabBtnOpt" class="tab-btn" role="tab" aria-selected="false" data-tab="optimizer">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <path fill="currentColor" d="M2 15.5A1.5 1.5 0 013.5 14h13a1.5 1.5 0 010 3h-13A1.5 1.5 0 012 15.5zM3.8 11.7l3.7-4.1 3.3 2.6 4.7-5.9a1 1 0 111.56 1.25l-5.4 6.8a1 1 0 01-1.4.16l-3.25-2.56-2.95 3.27a1 1 0 11-1.48-1.34z"/>
+          </svg>
+          <span>金数最优解分析</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="header-pill" title="当前配置总金数">
+          <span class="pill-label">当前金数</span>
+          <span id="hdrGold" class="pill-value num gold-text">-- 金</span>
+        </div>
+        <div class="header-pill" title="当前配置团队秒伤">
+          <span class="pill-label">团队 DPS</span>
+          <span id="hdrDps" class="pill-value num">--</span>
+        </div>
+        <button id="btnResetDefault" class="btn btn-ghost btn-sm" title="恢复默认配置">重置默认</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Engine Status / Missing Script Banner -->
+  <div id="engineStatusBanner" class="status-banner hidden" role="alert"></div>
+
+  <main class="app-main">
+    <!-- ==================== TAB 1: SINGLE CONFIG CALCULATOR ==================== -->
+    <section id="panelCalc" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnCalc">
+
+      <!-- 4 Character Cards Grid -->
+      <section class="section-block">
+        <div class="section-header">
+          <div class="section-title-group">
+            <h2>队伍配置与命座武器</h2>
+            <span class="section-hint">全员 90 级 · 固定圣遗物套装（C3/C5 自动计入 13 级天赋）</span>
+          </div>
+          <div class="section-header-right">
+            <div class="panel-mode-toggle" id="panelModeToggle" role="group" aria-label="面板显示模式切换">
+              <button type="button" id="btn-panel-base" class="panel-mode-btn active" data-panel-mode="base">站街面板</button>
+              <button type="button" id="btn-panel-fullbuff" class="panel-mode-btn" data-panel-mode="fullbuff">实战满 Buff 面板</button>
+            </div>
+            <div class="quick-preset-row">
+              <span class="preset-label">快速预设：</span>
+              <button class="chip-btn" data-preset="f2p4">4金 全0+0</button>
+              <button class="chip-btn" data-preset="default">默认配置</button>
+              <button class="chip-btn" data-preset="mid12">12金 主流</button>
+              <button class="chip-btn" data-preset="max32">32金 6+1</button>
+              <button class="chip-btn" data-preset="max48">48金 6+5</button>
+            </div>
+          </div>
+        </div>
+        <div id="characterGrid" class="character-grid">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- Fine-Tuning & Combat Environment Controls -->
+      <section class="section-block config-duo-grid">
+        <!-- Left: Hu Tao Artifact & Substat Rolls -->
+        <div class="card control-card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-pyro"></span>
+              <h3>胡桃圣遗物词条与沙漏配置</h3>
+            </div>
+            <span id="htSandsResolvedBadge" class="badge badge-pyro">当前采用：--</span>
+          </div>
+
+          <div class="control-row">
+            <label class="control-label">时之沙主词条</label>
+            <div id="htSandsToggle" class="segmented-control">
+              <button class="seg-btn active" data-sands="auto">自动最优</button>
+              <button class="seg-btn" data-sands="em">精通沙</button>
+              <button class="seg-btn" data-sands="hp_pct">生命沙</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label-split">
+              <label class="control-label" for="htRollsInput">有效词条总数</label>
+              <div class="quick-mini-btns">
+                <button class="mini-pill" data-ht-rolls="28">28</button>
+                <button class="mini-pill" data-ht-rolls="32">32</button>
+                <button class="mini-pill" data-ht-rolls="36">36</button>
+                <button class="mini-pill" data-ht-rolls="40">40</button>
+                <button class="mini-pill" data-ht-rolls="44">44</button>
+              </div>
+            </div>
+            <div class="slider-input-group">
+              <input id="htRollsRange" type="range" min="12" max="48" step="1" value="36" />
+              <div class="num-input-wrap">
+                <input id="htRollsInput" type="number" min="12" max="48" step="1" value="36" class="num" />
+                <span class="unit">词条</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label class="control-label">词条分配模式</label>
+            <div id="htRollModeToggle" class="segmented-control">
+              <button class="seg-btn active" data-roll-mode="auto">自动最优分配</button>
+              <button class="seg-btn" data-roll-mode="manual">手动微调词条</button>
+            </div>
+          </div>
+
+          <!-- Auto Mode Display -->
+          <div id="htAutoRollsBox" class="rolls-display-box">
+            <div class="rolls-box-head">
+              <span>引擎最优分配结果</span>
+              <button id="btnCopyAutoToManual" class="btn-link" type="button">复制到手动微调</button>
+            </div>
+            <div id="htAutoRollsPills" class="rolls-pill-grid">
+              <!-- Filled dynamically -->
+            </div>
+          </div>
+
+          <!-- Manual Mode Editor -->
+          <div id="htManualRollsBox" class="rolls-editor-box hidden">
+            <div class="rolls-box-head">
+              <span>手动分配各有效词条 <span id="manualRollsSumBadge" class="sum-badge num">0 / 36</span></span>
+              <button id="btnFillOptimalManual" class="btn-link" type="button">按当前最优填充</button>
+            </div>
+            <div class="manual-rolls-grid">
+              <div class="roll-stepper" data-stat="cr">
+                <span class="roll-stat-name">暴击率</span>
+                <div class="stepper-ctrl">
+                  <button class="step-btn" data-delta="-1" type="button">−</button>
+                  <input type="number" min="0" max="30" step="1" id="manualRoll_cr" class="num" value="12" />
+                  <button class="step-btn" data-delta="1" type="button">+</button>
+                </div>
+              </div>
+              <div class="roll-stepper" data-stat="cd">
+                <span class="roll-stat-name">暴击伤害</span>
+                <div class="stepper-ctrl">
+                  <button class="step-btn" data-delta="-1" type="button">−</button>
+                  <input type="number" min="0" max="30" step="1" id="manualRoll_cd" class="num" value="14" />
+                  <button class="step-btn" data-delta="1" type="button">+</button>
+                </div>
+              </div>
+              <div class="roll-stepper" data-stat="em">
+                <span class="roll-stat-name">元素精通</span>
+                <div class="stepper-ctrl">
+                  <button class="step-btn" data-delta="-1" type="button">−</button>
+                  <input type="number" min="0" max="30" step="1" id="manualRoll_em" class="num" value="4" />
+                  <button class="step-btn" data-delta="1" type="button">+</button>
+                </div>
+              </div>
+              <div class="roll-stepper" data-stat="hp_pct">
+                <span class="roll-stat-name">大生命</span>
+                <div class="stepper-ctrl">
+                  <button class="step-btn" data-delta="-1" type="button">−</button>
+                  <input type="number" min="0" max="30" step="1" id="manualRoll_hp_pct" class="num" value="6" />
+                  <button class="step-btn" data-delta="1" type="button">+</button>
+                </div>
+              </div>
+              <div class="roll-stepper" data-stat="atk_pct">
+                <span class="roll-stat-name">大攻击</span>
+                <div class="stepper-ctrl">
+                  <button class="step-btn" data-delta="-1" type="button">−</button>
+                  <input type="number" min="0" max="30" step="1" id="manualRoll_atk_pct" class="num" value="0" />
+                  <button class="step-btn" data-delta="1" type="button">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Hu Tao Panel Preview -->
+          <div class="panel-preview-strip">
+            <div class="panel-preview-title" id="htPanelPreviewTitle">胡桃站街面板实时预览</div>
+            <div id="htPanelPreview" class="panel-preview-grid">
+              <!-- Filled dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Rotation, Combo & Enemy Settings -->
+        <div class="card control-card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-gold"></span>
+              <h3>手法循环与怪物环境设定</h3>
+            </div>
+            <span class="badge badge-gold">3×(4A+重击) + 5×(2A+重击)</span>
+          </div>
+
+          <div class="combo-formula-bar">
+            <div class="combo-step">
+              <span class="combo-tag">前置</span>
+              <span>钟离E → 萍末EQ → 夜兰EQ</span>
+            </div>
+            <span class="combo-arrow">→</span>
+            <div class="combo-step combo-step-main">
+              <span class="combo-tag tag-pyro">胡桃站场</span>
+              <span>E + 3×(4A+Z) + 5×(2A+Z)</span>
+            </div>
+          </div>
+
+          <div class="switch-list">
+            <label class="switch-item">
+              <div class="switch-text">
+                <span class="switch-title">解帧完整打出（9s E 全覆盖）</span>
+                <span class="switch-desc">默认开启：全部 22A+8Z 完整吃满胡桃 9s 彼岸蝶舞；关闭可对比 60fps KQM 严苛帧数轴。</span>
+              </div>
+              <input id="toggleFpsUnlock" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+
+            <label class="switch-item">
+              <div class="switch-text">
+                <span class="switch-title">尾刀施放元素爆发 (两轮一 Q)</span>
+                <span class="switch-desc">按实战充能与血线折算每两轮施放 1 次胡桃半血以下「安神秘法」（单轮均摊 0.5× 权重）。</span>
+              </div>
+              <input id="toggleIncludeQ" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+
+            <label class="switch-item">
+              <div class="switch-text">
+                <span class="switch-title">钟离岩柱贴脸共鸣</span>
+                <span class="switch-desc">开启后计入岩脊周期共鸣伤害及千岩 4 件套覆盖（注意可能微量消耗元素附着）。</span>
+              </div>
+              <input id="toggleSteleHits" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="env-inputs-grid">
+            <div class="env-field">
+              <div class="control-label-split">
+                <label class="control-label" for="rotDurationInput">单轮轴长</label>
+                <span class="mini-hint">默认 19.0s</span>
+              </div>
+              <div class="slider-input-group compact">
+                <input id="rotDurationRange" type="range" min="15" max="25" step="0.5" value="19" />
+                <div class="num-input-wrap sm">
+                  <input id="rotDurationInput" type="number" min="14" max="30" step="0.5" value="19.0" class="num" />
+                  <span class="unit">秒</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="env-field">
+              <div class="control-label-split">
+                <label class="control-label" for="enemyLevelInput">怪物等级</label>
+                <div class="quick-mini-btns">
+                  <button class="mini-pill" data-enemy-lvl="90">90</button>
+                  <button class="mini-pill" data-enemy-lvl="100">100</button>
+                  <button class="mini-pill" data-enemy-lvl="110">110</button>
+                  <button class="mini-pill" data-enemy-lvl="120">120</button>
+                </div>
+              </div>
+              <div class="slider-input-group compact">
+                <input id="enemyLevelRange" type="range" min="90" max="120" step="1" value="110" />
+                <div class="num-input-wrap sm">
+                  <input id="enemyLevelInput" type="number" min="90" max="120" step="1" value="110" class="num" />
+                  <span class="unit">级</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="env-field">
+              <div class="control-label-split">
+                <label class="control-label" for="enemyResInput">基础全抗性</label>
+                <div class="quick-mini-btns">
+                  <button class="mini-pill" data-enemy-res="10">10%</button>
+                  <button class="mini-pill" data-enemy-res="30">30%</button>
+                  <button class="mini-pill" data-enemy-res="50">50%</button>
+                </div>
+              </div>
+              <div class="slider-input-group compact">
+                <input id="enemyResRange" type="range" min="-20" max="70" step="5" value="10" />
+                <div class="num-input-wrap sm">
+                  <input id="enemyResInput" type="number" min="-50" max="90" step="1" value="10" class="num" />
+                  <span class="unit">%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Warnings Area -->
+      <section id="warningsContainer" class="warnings-container hidden"></section>
+
+      <!-- KPI Hero Row -->
+      <section class="section-block kpi-grid">
+        <div class="kpi-card kpi-primary">
+          <div class="kpi-label">团队 DPS（每秒期望伤害）</div>
+          <div id="kpiDps" class="kpi-value num">--</div>
+          <div id="kpiDpsSub" class="kpi-sub">轴长 -- s · 期望输出</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">单轮循环总伤害</div>
+          <div id="kpiTotalDmg" class="kpi-value num">--</div>
+          <div id="kpiCritDmgSub" class="kpi-sub">全暴击总伤：--</div>
+        </div>
+        <div class="kpi-card kpi-gold">
+          <div class="kpi-label">队伍总金数</div>
+          <div id="kpiGoldCost" class="kpi-value num gold-text">-- 金</div>
+          <div id="kpiGoldBreakdown" class="kpi-sub">胡 -- · 萍 -- · 夜 -- · 钟 --</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">单金 DPS 效率</div>
+          <div id="kpiDpsPerGold" class="kpi-value num">--</div>
+          <div id="kpiHutaoShareSub" class="kpi-sub">胡桃伤害占比：--%</div>
+        </div>
+      </section>
+
+      <!-- Charts & Breakdown Row -->
+      <section class="section-block analytics-grid">
+        <!-- 4-Char Contribution Donut + Bars -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-hydro"></span>
+              <h3>四角色伤害贡献占比</h3>
+            </div>
+            <span id="actorTotalTag" class="badge badge-neutral num">--</span>
+          </div>
+          <div class="actor-chart-layout">
+            <div id="actorDonutWrap" class="donut-wrap" aria-label="四角色伤害占比环形图"></div>
+            <div id="actorBarsWrap" class="actor-bars-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Segment Breakdown -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-jade"></span>
+              <h3>循环分段伤害拆解</h3>
+            </div>
+            <span class="badge badge-neutral">前置 / 3×4AZ / 5×2AZ / 收尾</span>
+          </div>
+          <div id="segmentStackedBar" class="segment-stacked-bar"></div>
+          <div id="segmentList" class="segment-list"></div>
+        </div>
+      </section>
+
+      <!-- Core Metrics, Cleansing & Buffs -->
+      <section class="section-block metrics-buffs-grid">
+        <!-- Left: Hu Tao Key Metrics + Cleansing -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-pyro"></span>
+              <h3>核心战斗指标与机制审计</h3>
+            </div>
+            <span id="eWindowBadge" class="badge badge-ok">--</span>
+          </div>
+          <div id="hutaoMetricsGrid" class="sub-metrics-grid"></div>
+
+          <div class="divider"></div>
+
+          <div class="mini-section-head">
+            <h4>涤尘消耗统计（按角色）</h4>
+            <span id="cleansingTotalTag" class="mini-hint num">总计：--</span>
+          </div>
+          <div id="cleansingGrid" class="cleansing-grid"></div>
+        </div>
+
+        <!-- Right: Active Buffs Summary & Team Panels -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-gold"></span>
+              <h3>实战生效增益总览</h3>
+            </div>
+            <span id="buffCountBadge" class="badge badge-neutral">0 项</span>
+          </div>
+          <div id="activeBuffsList" class="buffs-list"></div>
+
+          <div class="divider"></div>
+
+          <div class="mini-section-head">
+            <h4>全队面板摘要</h4>
+            <span id="teamPanelsModeBadge" class="badge badge-neutral">当前：站街面板</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact-table" id="teamPanelsTable">
+              <thead>
+                <tr>
+                  <th>角色</th>
+                  <th>生命</th>
+                  <th>攻击</th>
+                  <th>精通</th>
+                  <th>暴击</th>
+                  <th>暴伤</th>
+                  <th>充能</th>
+                  <th>元素伤</th>
+                </tr>
+              </thead>
+              <tbody id="teamPanelsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible Hit-by-Hit Log -->
+      <section class="section-block">
+        <div class="card hits-card">
+          <div class="hits-header" id="hitsToggleHeader" role="button" tabindex="0" aria-expanded="false">
+            <div class="card-title-row">
+              <span class="accent-bar accent-pyro"></span>
+              <h3>逐段伤害时间轴明细（Hit-by-Hit Log）</h3>
+              <span id="hitsCountBadge" class="badge badge-neutral num">0 条</span>
+            </div>
+            <div class="hits-toggle-right">
+              <span id="hitsToggleLabel" class="toggle-text">点击展开明细</span>
+              <svg id="hitsChevron" class="chevron" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                <path fill="currentColor" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"/>
+              </svg>
+            </div>
+          </div>
+
+          <div id="hitsBodyWrap" class="hits-body hidden">
+            <div class="hits-filters">
+              <div class="filter-group">
+                <span class="filter-label">角色：</span>
+                <select id="filterHitActor" class="select-ctrl">
+                  <option value="all">全部角色</option>
+                  <option value="hutao">胡桃</option>
+                  <option value="pingmo">萍末</option>
+                  <option value="yelan">夜兰</option>
+                  <option value="zhongli">钟离</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <span class="filter-label">阶段：</span>
+                <select id="filterHitSegment" class="select-ctrl">
+                  <option value="all">全部阶段</option>
+                  <option value="setup">前置</option>
+                  <option value="seg1">3×(4A+重击)</option>
+                  <option value="seg2">5×(2A+重击)</option>
+                  <option value="post">收尾</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <span class="filter-label">反应：</span>
+                <select id="filterHitReaction" class="select-ctrl">
+                  <option value="all">全部伤害</option>
+                  <option value="vape">仅蒸发</option>
+                </select>
+              </div>
+              <div class="filter-summary num" id="hitsFilterSummary">显示 0 / 0 条</div>
+            </div>
+
+            <div class="table-scroll hits-table-scroll">
+              <table class="data-table hits-table">
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>角色</th>
+                    <th>阶段</th>
+                    <th>技能 / 动作</th>
+                    <th>元素 / 类型</th>
+                    <th>反应</th>
+                    <th class="right">期望伤害</th>
+                    <th class="right">暴击伤害</th>
+                    <th class="right">未暴击</th>
+                    <th class="right">增伤%</th>
+                    <th class="right">暴击 / 暴伤</th>
+                    <th>备注</th>
+                  </tr>
+                </thead>
+                <tbody id="hitsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== TAB 2: GOLD-BUDGET OPTIMIZER ==================== -->
+    <section id="panelOptimizer" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnOpt">
+      <!-- Optimizer Settings Card -->
+      <section class="section-block">
+        <div class="card opt-controls-card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-gold"></span>
+              <h2>金数预算最优解寻优</h2>
+            </div>
+            <div id="optEnvMirror" class="opt-env-mirror">
+              <!-- Mirrors Tab 1 rolls/enemy/rotation settings -->
+            </div>
+          </div>
+
+          <div class="opt-controls-grid">
+            <div class="opt-field opt-field-wide">
+              <div class="control-label-split">
+                <label class="control-label" for="optTargetGoldInput" id="optTargetGoldLabel">目标总金数预算（4 金 ～ 32 金）</label>
+                <div class="quick-mini-btns" id="optGoldPresets">
+                  <button class="mini-pill" data-opt-gold="6">6金</button>
+                  <button class="mini-pill" data-opt-gold="8">8金</button>
+                  <button class="mini-pill" data-opt-gold="10">10金</button>
+                  <button class="mini-pill active" data-opt-gold="12">12金</button>
+                  <button class="mini-pill" data-opt-gold="16">16金</button>
+                  <button class="mini-pill" data-opt-gold="24">24金</button>
+                  <button class="mini-pill" data-opt-gold="32">32金</button>
+                  <button class="mini-pill hidden" data-opt-gold="40">40金</button>
+                  <button class="mini-pill hidden" data-opt-gold="48">48金</button>
+                </div>
+              </div>
+              <div class="slider-input-group">
+                <input id="optTargetGoldRange" type="range" min="4" max="32" step="1" value="12" />
+                <div class="num-input-wrap">
+                  <input id="optTargetGoldInput" type="number" min="4" max="32" step="1" value="12" class="num" />
+                  <span class="unit">金</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="opt-field">
+              <label class="control-label" for="optMaxConstSelect">单角色命座上限</label>
+              <select id="optMaxConstSelect" class="select-ctrl full-width">
+                <option value="6" selected>不限制（最高 C6）</option>
+                <option value="4">最高 C4</option>
+                <option value="3">最高 C3</option>
+                <option value="2">最高 C2（低命亲民）</option>
+                <option value="1">最高 C1</option>
+                <option value="0">全员 C0（仅抽专武）</option>
+              </select>
+            </div>
+
+            <div class="opt-field">
+              <label class="control-label" for="optMaxRefSelect">五星武器精炼上限</label>
+              <select id="optMaxRefSelect" class="select-ctrl full-width">
+                <option value="1" selected>仅精 1（R1 · 上限32金）</option>
+                <option value="2">最高精 2（R2 · 上限36金）</option>
+                <option value="3">最高精 3（R3 · 上限40金）</option>
+                <option value="4">最高精 4（R4 · 上限44金）</option>
+                <option value="5">最高精 5（R5 · 上限48金）</option>
+              </select>
+            </div>
+
+            <div class="opt-field">
+              <label class="control-label">预算起点限制</label>
+              <label class="switch-item compact-switch">
+                <div class="switch-text">
+                  <span class="switch-title">锁定当前已有配置为下限</span>
+                  <span id="optFloorHint" class="switch-desc">当前从 4 金（全 0+0）自由寻优</span>
+                </div>
+                <input id="optUseFloorToggle" type="checkbox" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div class="opt-field opt-action-field">
+              <button id="btnRunOptimizer" class="btn btn-primary btn-lg" type="button">
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                  <path fill="currentColor" d="M10.75 2.75a.75.75 0 00-1.5 0v2.1a5.75 5.75 0 104.9 4.9h2.1a.75.75 0 000-1.5h-2.1A5.77 5.77 0 0010.75 4.85v-2.1zM10 14.25a4.25 4.25 0 110-8.5 4.25 4.25 0 010 8.5z"/>
+                </svg>
+                <span>立即寻优计算</span>
+              </button>
+              <div id="optMetaStats" class="opt-meta-stats num">点击计算或调整预算自动更新</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Best Result Hero Banner -->
+      <section id="optBestHero" class="section-block hidden">
+        <div class="card opt-hero-card">
+          <div class="opt-hero-left">
+            <div class="opt-hero-eyebrow">
+              <span class="badge badge-gold" id="optBestGoldBadge">-- 金最优解</span>
+              <span class="opt-hero-gain num" id="optBestGainTag">--</span>
+            </div>
+            <div id="optBestLabel" class="opt-hero-build">--</div>
+            <div id="optBestSummary" class="opt-hero-summary">--</div>
+          </div>
+          <div class="opt-hero-metrics">
+            <div class="opt-hero-stat">
+              <span class="stat-k">最优团队 DPS</span>
+              <span id="optBestDps" class="stat-v num gold-text">--</span>
+            </div>
+            <div class="opt-hero-stat">
+              <span class="stat-k">单轮总伤</span>
+              <span id="optBestTotalDmg" class="stat-v num">--</span>
+            </div>
+            <div class="opt-hero-stat">
+              <span class="stat-k">胡桃占比</span>
+              <span id="optBestHutaoShare" class="stat-v num">--</span>
+            </div>
+            <button id="btnLoadBestBuild" class="btn btn-gold" type="button">一键载入查看明细</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Optimal DPS Curve SVG Chart -->
+      <section class="section-block">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-jade"></span>
+              <h3>各金数档位最优 DPS 成长曲线与边际收益</h3>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="dot dot-gold"></i>最优团队 DPS</span>
+              <span class="legend-item"><i class="dot dot-pyro"></i>单金提升幅度 (%)</span>
+            </div>
+          </div>
+          <div id="optCurveChartWrap" class="svg-chart-wrap">
+            <div class="empty-state">正在准备寻优数据…</div>
+          </div>
+          <div id="optChartTooltipBar" class="chart-inspect-bar">
+            悬停或点击曲线节点，查看对应金数的最优配置与升级收益。
+          </div>
+        </div>
+      </section>
+
+      <!-- Top-10 Ranked Table -->
+      <section class="section-block">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-pyro"></span>
+              <h3 id="optTopTableTitle">目标金数 Top-10 推荐配置排行</h3>
+            </div>
+            <span class="section-hint">点击「一键载入查看明细」即可直接切换至单配置计算器查看完整面板与逐跳日志</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table opt-table">
+              <thead>
+                <tr>
+                  <th>排名</th>
+                  <th>推荐配置方案</th>
+                  <th class="right">团队 DPS</th>
+                  <th class="right">单轮总伤害</th>
+                  <th class="right">距榜首</th>
+                  <th class="right">胡桃占比</th>
+                  <th>配置亮点</th>
+                  <th class="center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="optTopBuildsBody">
+                <tr><td colspan="8" class="empty-cell">等待寻优结果…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Marginal Gain Upgrade Path Table -->
+      <section class="section-block">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <span class="accent-bar accent-hydro"></span>
+              <h3>逐金最优升级路径与每金边际收益表</h3>
+            </div>
+            <span class="section-hint">直观定位性价比最高的加金质变节点</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table opt-table">
+              <thead>
+                <tr>
+                  <th>金数</th>
+                  <th>该档位最优配置</th>
+                  <th>相对上一金升级项</th>
+                  <th class="right">最优团队 DPS</th>
+                  <th class="right">单金 DPS 增量</th>
+                  <th class="right">单金提升%</th>
+                  <th class="center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="optCurveTableBody">
+                <tr><td colspan="7" class="empty-cell">等待寻优结果…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>胡萍夜钟（v7.3.50 启玄体系）本地离线 DPS 计算与金数寻优器</span>
+      <span>纯 HTML + CSS + 原生 JS · 零联网依赖 · 数据与计算逻辑由本地 data.js / engine.js 驱动</span>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Classic offline-friendly script loading (no ES module CORS on file://) -->
+  <script src="data.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
